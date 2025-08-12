@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/clitask/clitask/internal/config"
+	"github.com/clitask/clitask/internal/export"
 	"github.com/clitask/clitask/internal/habit"
 	"github.com/clitask/clitask/internal/storage"
 	"github.com/clitask/clitask/internal/ui"
@@ -352,6 +353,98 @@ var habitUpdateCmd = &cobra.Command{
 	},
 }
 
+var habitExportCmd = &cobra.Command{
+	Use:   "export",
+	Short: "Export habits to file",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		cfg := config.Get()
+		store, err := storage.NewJSONStorage(cfg.DataDir)
+		if err != nil {
+			return err
+		}
+		defer store.Close()
+
+		service := habit.NewService(store)
+
+		// Get all habits
+		habits, err := service.List()
+		if err != nil {
+			return err
+		}
+
+		format, _ := cmd.Flags().GetString("format")
+		output, _ := cmd.Flags().GetString("out")
+		stats, _ := cmd.Flags().GetBool("stats")
+
+		if output == "" {
+			if stats {
+				output = fmt.Sprintf("habit_stats_%s.csv", time.Now().Format("20060102_150405"))
+			} else {
+				output = fmt.Sprintf("habits_%s.%s", time.Now().Format("20060102_150405"), format)
+			}
+		}
+
+		exporter := export.NewHabitExporter(habits)
+		
+		if stats {
+			// Export statistics
+			rangeStr, _ := cmd.Flags().GetString("range")
+			duration := 30 * 24 * time.Hour // Default 30 days
+			
+			if rangeStr != "" {
+				if len(rangeStr) < 2 {
+					return fmt.Errorf("invalid range format")
+				}
+				
+				numStr := rangeStr[:len(rangeStr)-1]
+				unit := rangeStr[len(rangeStr)-1:]
+				
+				num, err := strconv.Atoi(numStr)
+				if err != nil {
+					return fmt.Errorf("invalid range number: %w", err)
+				}
+
+				switch unit {
+				case "d":
+					duration = time.Duration(num) * 24 * time.Hour
+				case "w":
+					duration = time.Duration(num) * 7 * 24 * time.Hour
+				case "m":
+					duration = time.Duration(num) * 30 * 24 * time.Hour
+				default:
+					return fmt.Errorf("invalid range unit (use d/w/m)")
+				}
+			}
+			
+			err = exporter.ExportStatistics(output, duration)
+		} else {
+			// Export habits
+			switch format {
+			case "json":
+				err = exporter.ExportJSON(output)
+			case "csv":
+				err = exporter.ExportCSV(output)
+			default:
+				return fmt.Errorf("unsupported format: %s", format)
+			}
+		}
+
+		if err != nil {
+			return err
+		}
+
+		quiet, _ := cmd.Flags().GetBool("quiet")
+		if !quiet {
+			if stats {
+				fmt.Printf("✓ Exported statistics for %d habits to %s\n", len(habits), output)
+			} else {
+				fmt.Printf("✓ Exported %d habits to %s\n", len(habits), output)
+			}
+		}
+		return nil
+	},
+}
+
 var habitDeleteCmd = &cobra.Command{
 	Use:   "delete [id]",
 	Short: "Delete a habit",
@@ -403,6 +496,7 @@ func init() {
 	habitCmd.AddCommand(habitStatsCmd)
 	habitCmd.AddCommand(habitUpdateCmd)
 	habitCmd.AddCommand(habitDeleteCmd)
+	habitCmd.AddCommand(habitExportCmd)
 
 	// Add command flags
 	habitAddCmd.Flags().String("desc", "", "habit description")
@@ -428,6 +522,11 @@ func init() {
 	habitUpdateCmd.Flags().StringSlice("tags", nil, "new tags")
 
 	habitDeleteCmd.Flags().Bool("force", false, "skip confirmation")
+
+	habitExportCmd.Flags().String("format", "csv", "export format (csv or json)")
+	habitExportCmd.Flags().String("out", "", "output filename")
+	habitExportCmd.Flags().Bool("stats", false, "export statistics instead of habits")
+	habitExportCmd.Flags().String("range", "30d", "time range for statistics (e.g., 30d, 12w, 6m)")
 
 	rootCmd.AddCommand(habitCmd)
 }

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/clitask/clitask/internal/config"
+	"github.com/clitask/clitask/internal/export"
 	"github.com/clitask/clitask/internal/storage"
 	"github.com/clitask/clitask/internal/todo"
 	"github.com/clitask/clitask/internal/ui"
@@ -297,6 +298,55 @@ var todoDeleteCmd = &cobra.Command{
 	},
 }
 
+var todoExportCmd = &cobra.Command{
+	Use:   "export",
+	Short: "Export todos to file",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		cfg := config.Get()
+		store, err := storage.NewJSONStorage(cfg.DataDir)
+		if err != nil {
+			return err
+		}
+		defer store.Close()
+
+		service := todo.NewService(store)
+
+		// Get all todos
+		todos, err := service.List(todo.ListFilters{})
+		if err != nil {
+			return err
+		}
+
+		format, _ := cmd.Flags().GetString("format")
+		output, _ := cmd.Flags().GetString("out")
+
+		if output == "" {
+			output = fmt.Sprintf("todos_%s.%s", time.Now().Format("20060102_150405"), format)
+		}
+
+		exporter := export.NewTodoExporter(todos)
+		
+		switch format {
+		case "json":
+			err = exporter.ExportJSON(output)
+		case "csv":
+			err = exporter.ExportCSV(output)
+		default:
+			return fmt.Errorf("unsupported format: %s", format)
+		}
+
+		if err != nil {
+			return err
+		}
+
+		quiet, _ := cmd.Flags().GetBool("quiet")
+		if !quiet {
+			fmt.Printf("✓ Exported %d todos to %s\n", len(todos), output)
+		}
+		return nil
+	},
+}
+
 var todoClearCmd = &cobra.Command{
 	Use:   "clear",
 	Short: "Clear todos based on filters",
@@ -348,6 +398,7 @@ func init() {
 	todoCmd.AddCommand(todoUndoneCmd)
 	todoCmd.AddCommand(todoDeleteCmd)
 	todoCmd.AddCommand(todoClearCmd)
+	todoCmd.AddCommand(todoExportCmd)
 
 	// Add command flags
 	todoAddCmd.Flags().StringSlice("tag", nil, "tags (comma-separated)")
@@ -371,6 +422,9 @@ func init() {
 
 	todoClearCmd.Flags().Bool("done", false, "clear done todos")
 	todoClearCmd.Flags().String("before", "", "clear todos created before date")
+
+	todoExportCmd.Flags().String("format", "csv", "export format (csv or json)")
+	todoExportCmd.Flags().String("out", "", "output filename")
 
 	rootCmd.AddCommand(todoCmd)
 }
