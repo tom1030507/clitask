@@ -36,19 +36,19 @@ A powerful and efficient command-line tool for managing todos and tracking habit
 
 ```bash
 # Clone the repository
-git clone https://github.com/clitask/clitask.git
+git clone https://github.com/tom1030507/clitask.git
 cd clitask
 
 # Build the binary
 go build -o clitask ./cmd/clitask
 
 # Or install directly
-go install github.com/clitask/clitask/cmd/clitask@latest
+go install github.com/tom1030507/clitask/cmd/clitask@latest
 ```
 
 ### Binary Releases
 
-Download pre-built binaries from the [releases page](https://github.com/clitask/clitask/releases).
+Download pre-built binaries from the [releases page](https://github.com/tom1030507/clitask/releases).
 
 ## Quick Start
 
@@ -376,4 +376,4 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## Support
 
-For issues, questions, or suggestions, please open an issue on [GitHub](https://github.com/clitask/clitask/issues).
+For issues, questions, or suggestions, please open an issue on [GitHub](https://github.com/tom1030507/clitask/issues).

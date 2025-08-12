@@ -12,8 +12,10 @@ clitask
 
 # Output of the go coverage tool
 *.out
+coverage
 coverage.html
 coverage.txt
+coverage.out
 
 # Go workspace file
 go.work
